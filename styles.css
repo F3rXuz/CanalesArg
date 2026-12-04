@@ -178,6 +178,22 @@ h1 {
   background: #000;
 }
 
+/* Superficie táctil de pantalla completa: al tocar abre o cierra el selector. */
+.zapper-surface {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.zapper-surface[hidden] {
+  display: none;
+}
+
 .channel-zapper {
   position: fixed;
   inset: 0 auto 0 0;

@@ -4,7 +4,7 @@ Aplicación con accesos rápidos a 12 canales argentinos: 4 botones en la fila s
 
 ## Descargar e instalar
 
-- APK listo para instalar: [`dist/CanalesArg-1.2.apk`](dist/CanalesArg-1.2.apk).
+- APK listo para instalar: [`dist/CanalesArg-1.3.apk`](dist/CanalesArg-1.3.apk).
 - Requiere Android 7.0 o superior y conexión a internet para ver las señales.
 - En Android TV o celular: copiar el APK al dispositivo, abrirlo y permitir la instalación de apps desconocidas cuando lo solicite.
 
@@ -46,5 +46,7 @@ Opciones: `-Apk <ruta>` para elegir un APK, `-NoLaunch` para no abrirla y `-Paus
 Los botones muestran únicamente la imagen de cada canal, sin textos superpuestos. Las imágenes se ajustan dentro del botón para que el logo se vea completo.
 
 En pantalla completa, con el control remoto, las flechas **arriba** y **abajo** abren un selector de canales a la izquierda y lo recorren en bucle. El canal marcado queda siempre en el centro de la lista y la rueda se desplaza por detrás. El canal se reproduce al presionar **Enter** o al detenerse 2,5 segundos; **Atrás** cierra el selector sin salir del canal.
+
+En celular o tableta, tocar la pantalla durante la reproducción a pantalla completa abre el mismo selector para elegir canal. Tocar fuera de la lista lo cierra.
 
 No requiere dependencias ni servidor: usa HTML, CSS y JavaScript nativos.

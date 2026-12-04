@@ -160,8 +160,8 @@ Write-Host "Enlazando APK..."
     --auto-add-overlay `
     --min-sdk-version 24 `
     --target-sdk-version 35 `
-    --version-code 3 `
-    --version-name "1.2"
+    --version-code 4 `
+    --version-name "1.3"
 if ($LASTEXITCODE -ne 0) { throw "Falló aapt2 link." }
 
 Write-Host "Compilando Java..."

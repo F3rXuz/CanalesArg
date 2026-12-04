@@ -160,6 +160,7 @@ const elements = {
   channelToast: document.getElementById("channelToast"),
   signalStatus: document.getElementById("signalStatus"),
   channelZapper: document.getElementById("channelZapper"),
+  zapperSurface: document.getElementById("zapperSurface"),
   zapperList: document.getElementById("zapperList"),
   zapperFocus: document.getElementById("zapperFocus"),
 };
@@ -225,6 +226,7 @@ function hideChannelToast() {
 
 function closeYouTube() {
   if (elements.youtubeOverlay.hidden) {
+    updateZapperSurface();
     return;
   }
 
@@ -236,6 +238,7 @@ function closeYouTube() {
   hideChannelToast();
   hideSignalStatus();
   setAndroidFullscreen(false);
+  updateZapperSurface();
 }
 
 // Obtiene el ID de un video de YouTube a partir de las URLs usadas por la app.
@@ -293,6 +296,7 @@ function openYouTube(channel) {
   }
 
   setAndroidFullscreen(true);
+  updateZapperSurface();
 }
 
 window.CanalesArgCerrarYouTube = closeYouTube;
@@ -387,6 +391,7 @@ function tryPlay() {
 
 function stopPlayback() {
   hideZapper();
+  updateZapperSurface();
   playerSession.channel = null;
   playerSession.mode = "";
   playerSession.attempts = 0;
@@ -407,6 +412,7 @@ function closePlayer() {
   stopPlayback();
   hideChannelToast();
   setAndroidFullscreen(false);
+  updateZapperSurface();
 }
 
 window.CanalesArgCerrarPlayer = closePlayer;
@@ -652,6 +658,7 @@ function playChannel(channel) {
   elements.playerShell.hidden = false;
   elements.playerShell.classList.add("is-fullscreen");
   setAndroidFullscreen(true);
+  updateZapperSurface();
   elements.playerTitle.textContent = channel.name;
   elements.playerNote.textContent = channel.hlsNote || "Señal HLS en vivo.";
 
@@ -765,6 +772,16 @@ function showChannelToast(name) {
 
 function isPlayerFullscreen() {
   return !elements.youtubeOverlay.hidden || !elements.playerShell.hidden;
+}
+
+// Superficie táctil de pantalla completa: en un celular, tocar la pantalla
+// abre o cierra el selector sin cambiar nada más.
+function updateZapperSurface() {
+  if (!elements.zapperSurface) {
+    return;
+  }
+
+  elements.zapperSurface.hidden = !isPlayerFullscreen();
 }
 
 function setNativeZapperVisible(visible) {
@@ -960,7 +977,6 @@ function openZapper() {
   zapper.visible = true;
   updateZapperSelection({ animate: false });
   setNativeZapperVisible(true);
-  resetZapperCommit();
   return true;
 }
 
@@ -1167,6 +1183,20 @@ window.CanalesArgCambiarCanal = stepZapper;
 window.CanalesArgZapperPaso = stepZapper;
 window.CanalesArgZapperEnter = commitZapper;
 window.CanalesArgCerrarZapper = hideZapper;
+
+// Con pantalla táctil, tocar la pantalla completa abre el selector; si ya
+// está abierto, tocar fuera de la lista lo cierra.
+elements.zapperSurface.addEventListener("click", () => {
+  if (!isPlayerFullscreen()) {
+    return;
+  }
+
+  if (zapper.visible) {
+    hideZapper();
+  } else {
+    openZapper();
+  }
+});
 
 // Si cambia el tamaño de la ventana (rotación, teclado, otra TV) se vuelve a
 // centrar la rueda sin animación para que el canal siga en el medio.
