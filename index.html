@@ -36,12 +36,27 @@
       <section class="youtube-overlay" id="youtubeOverlay" hidden>
         <iframe
           id="youtubeFrame"
-          title="La Nación + en vivo"
+          title="LN+ en vivo"
           src="about:blank"
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
           allowfullscreen
         ></iframe>
       </section>
+
+      <div class="channel-zapper" id="channelZapper" hidden>
+        <div class="channel-zapper__panel">
+          <div class="channel-zapper__head">
+            <p class="channel-zapper__eyebrow">Cambiar canal</p>
+            <p class="channel-zapper__hint">↑↓ elegir · Enter o esperar 2 s</p>
+          </div>
+          <div
+            class="channel-zapper__list"
+            id="zapperList"
+            role="listbox"
+            aria-label="Canales disponibles"
+          ></div>
+        </div>
+      </div>
 
       <section class="channel-section" aria-label="Primera fila de canales">
         <div class="channel-grid" id="topChannels"></div>
@@ -60,7 +75,7 @@
       <div class="channel-toast" id="channelToast" hidden></div>
 
     <footer class="app-footer">
-        A24, Canal 4 Jujuy, Canal 7 Jujuy, El Trece y América TV usan HLS. Canal 2 Jujuy, TN, C5N, Crónica, La Nación + y El Nueve usan YouTube. Canal 2 Jujuy detecta automáticamente el vivo disponible. Telefe abre la señal oficial de mitelefe.com.
+        A24, Canal 4 Jujuy, Canal 7 Jujuy, El Trece y América TV usan HLS. Canal 2 Jujuy, TN, C5N, Crónica, LN+ y El Nueve usan YouTube. Canal 2 Jujuy detecta automáticamente el vivo disponible. Telefe abre la señal oficial de mitelefe.com.
       </footer>
     </main>
 

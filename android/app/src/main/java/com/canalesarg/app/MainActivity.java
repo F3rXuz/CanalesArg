@@ -158,6 +158,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private boolean fullscreenActive = false;
     private boolean recoveringRenderer = false;
+    private volatile boolean zapperVisible = false;
     private long pausedAt = 0;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
 
@@ -514,6 +515,11 @@ public class MainActivity extends Activity {
 
     private void setImmersiveFullscreen(boolean enabled) {
         fullscreenActive = enabled;
+
+        if (!enabled) {
+            zapperVisible = false;
+        }
+
         View decorView = getWindow().getDecorView();
 
         if (enabled) {
@@ -630,27 +636,55 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public void setZapperVisible(boolean visible) {
+            zapperVisible = visible;
+        }
     }
 
-    private void changeChannel(int direction) {
+    private void stepZapper(int direction) {
         if (webView == null) {
             return;
         }
 
         webView.evaluateJavascript(
-                "window.CanalesArgCambiarCanal && window.CanalesArgCambiarCanal(" + direction + ");",
+                "window.CanalesArgZapperPaso && window.CanalesArgZapperPaso(" + direction + ");",
+                null);
+    }
+
+    private void enterZapper() {
+        if (webView == null) {
+            return;
+        }
+
+        webView.evaluateJavascript(
+                "window.CanalesArgZapperEnter && window.CanalesArgZapperEnter();",
                 null);
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (fullscreenActive
-                && (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP
-                        || event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN)) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                changeChannel(event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
+        if (fullscreenActive) {
+            int keyCode = event.getKeyCode();
+
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP
+                    || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    stepZapper(keyCode == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
+                }
+                return true;
             }
-            return true;
+
+            if (zapperVisible
+                    && (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                            || keyCode == KeyEvent.KEYCODE_ENTER
+                            || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    enterZapper();
+                }
+                return true;
+            }
         }
 
         return super.dispatchKeyEvent(event);
@@ -658,6 +692,12 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (zapperVisible) {
+            webView.evaluateJavascript(
+                    "window.CanalesArgCerrarZapper && window.CanalesArgCerrarZapper();", null);
+            return;
+        }
+
         if (fullscreenActive) {
             webView.evaluateJavascript(
                     "window.CanalesArgCerrarYouTube && window.CanalesArgCerrarYouTube();"

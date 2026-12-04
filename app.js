@@ -85,8 +85,8 @@ const channels = [
   {
     id: "la-nacion-mas",
     logo: "logo-la-nacion.jpg",
-    name: "La Nación +",
-    badge: "La Nación +",
+    name: "LN+",
+    badge: "LN+",
     tag: "Noticias y análisis",
     description: "Noticias, entrevistas y análisis de La Nación.",
     url: "https://www.lanacion.com.ar/",
@@ -159,6 +159,8 @@ const elements = {
   youtubeFrame: document.getElementById("youtubeFrame"),
   channelToast: document.getElementById("channelToast"),
   signalStatus: document.getElementById("signalStatus"),
+  channelZapper: document.getElementById("channelZapper"),
+  zapperList: document.getElementById("zapperList"),
 };
 
 let hlsInstance = null;
@@ -166,6 +168,16 @@ let currentChannel = channels[0];
 let toastTimer = 0;
 let statusTimer = 0;
 let hiddenSince = 0;
+
+// Selector de canales para control remoto. Se abre con arriba/abajo, recorre
+// la lista en bucle y cambia al canal elegido con Enter o al detenerse.
+const ZAPPER_COMMIT_MS = 2500;
+const zapper = {
+  index: 0,
+  visible: false,
+  built: false,
+  commitTimer: 0,
+};
 
 // Estado del reproductor HLS. El "watchdog" vigila que el video avance y
 // reintenta la carga sin que el usuario tenga que cambiar de canal.
@@ -215,6 +227,7 @@ function closeYouTube() {
   elements.youtubeFrame.removeAttribute("data-mode");
   elements.youtubeFrame.removeAttribute("data-base-src");
   elements.youtubeOverlay.hidden = true;
+  hideZapper();
   hideChannelToast();
   hideSignalStatus();
   setAndroidFullscreen(false);
@@ -368,6 +381,7 @@ function tryPlay() {
 }
 
 function stopPlayback() {
+  hideZapper();
   playerSession.channel = null;
   playerSession.mode = "";
   playerSession.attempts = 0;
@@ -744,40 +758,172 @@ function showChannelToast(name) {
   }, 2000);
 }
 
-function changeChannel(direction) {
-  const isFullscreen = !elements.youtubeOverlay.hidden || !elements.playerShell.hidden;
-  if (!isFullscreen) {
+function isPlayerFullscreen() {
+  return !elements.youtubeOverlay.hidden || !elements.playerShell.hidden;
+}
+
+function setNativeZapperVisible(visible) {
+  try {
+    if (
+      window.CanalesArgAndroid &&
+      typeof window.CanalesArgAndroid.setZapperVisible === "function"
+    ) {
+      window.CanalesArgAndroid.setZapperVisible(visible);
+    }
+  } catch {
+    // La app sigue funcionando aunque no exista el puente.
+  }
+}
+
+function buildZapper() {
+  if (zapper.built || !elements.zapperList) {
     return;
   }
 
-  const startIndex = channels.indexOf(currentChannel);
-  if (startIndex === -1) {
+  channels.forEach((channel, index) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "channel-zapper__item";
+    item.dataset.channelId = channel.id;
+    item.style.setProperty("--accent", channel.accent);
+    item.setAttribute("role", "option");
+    item.setAttribute("aria-label", channel.name);
+
+    const number = document.createElement("span");
+    number.className = "channel-zapper__number";
+    number.textContent = String(index + 1).padStart(2, "0");
+
+    const text = document.createElement("span");
+    text.className = "channel-zapper__text";
+
+    const name = document.createElement("span");
+    name.className = "channel-zapper__name";
+    name.textContent = channel.name;
+
+    const tag = document.createElement("span");
+    tag.className = "channel-zapper__tag";
+    tag.textContent = channel.tag;
+
+    text.append(name, tag);
+    item.append(number, text);
+
+    item.addEventListener("click", () => {
+      highlightZapper(index, { scroll: false });
+      commitZapper();
+    });
+
+    elements.zapperList.append(item);
+  });
+
+  zapper.built = true;
+}
+
+function highlightZapper(index, { scroll = true } = {}) {
+  const items = elements.zapperList.querySelectorAll(".channel-zapper__item");
+  if (!items.length) {
+    return;
+  }
+
+  zapper.index = (index + channels.length) % channels.length;
+
+  items.forEach((item, itemIndex) => {
+    const selected = itemIndex === zapper.index;
+    item.classList.toggle("is-selected", selected);
+    item.setAttribute("aria-selected", String(selected));
+
+    if (selected && scroll) {
+      item.scrollIntoView({ block: "nearest" });
+    }
+  });
+}
+
+function resetZapperCommit() {
+  clearTimeout(zapper.commitTimer);
+  zapper.commitTimer = setTimeout(commitZapper, ZAPPER_COMMIT_MS);
+}
+
+function openZapper() {
+  if (!isPlayerFullscreen()) {
+    return false;
+  }
+
+  buildZapper();
+
+  if (!zapper.visible) {
+    const currentIndex = channels.indexOf(currentChannel);
+    zapper.index = currentIndex >= 0 ? currentIndex : 0;
+  }
+
+  elements.channelZapper.hidden = false;
+  zapper.visible = true;
+  highlightZapper(zapper.index);
+  setNativeZapperVisible(true);
+  resetZapperCommit();
+  return true;
+}
+
+function hideZapper() {
+  clearTimeout(zapper.commitTimer);
+  zapper.commitTimer = 0;
+
+  if (!zapper.visible && elements.channelZapper.hidden) {
+    return;
+  }
+
+  zapper.visible = false;
+  elements.channelZapper.hidden = true;
+  setNativeZapperVisible(false);
+}
+
+// Arriba/abajo: abre el selector (si hace falta) y mueve la selección en bucle.
+function stepZapper(direction) {
+  if (!isPlayerFullscreen()) {
+    return;
+  }
+
+  const wasVisible = zapper.visible;
+  if (!openZapper()) {
     return;
   }
 
   const step = Number(direction) < 0 ? -1 : 1;
+  highlightZapper(zapper.index + step);
+  resetZapperCommit();
 
-  // Si el canal siguiente no está al aire, se salta al próximo sin salir de
-  // la pantalla completa ni perder la reproducción actual.
-  for (let offset = 1; offset <= channels.length; offset++) {
-    const nextIndex = (startIndex + step * offset + channels.length) % channels.length;
-    const nextChannel = channels[nextIndex];
+  if (!wasVisible) {
+    logPlayerEvent("selector de canales abierto");
+  }
+}
 
-    selectChannel(nextChannel);
+// Enter: entra al canal marcado sin esperar.
+function commitZapper() {
+  clearTimeout(zapper.commitTimer);
+  zapper.commitTimer = 0;
 
-    if (activateChannel(nextChannel)) {
-      showChannelToast(nextChannel.name);
-      return;
-    }
-
-    if (offset === 1) {
-      showChannelToast(`${nextChannel.name}: no hay transmisión en vivo ahora`);
-    }
+  if (!zapper.visible) {
+    return;
   }
 
-  // Ningún canal disponible: se vuelve a la selección original.
-  selectChannel(channels[startIndex]);
-  showChannelToast("No hay más señales disponibles en vivo");
+  const channel = channels[zapper.index];
+  if (!channel) {
+    hideZapper();
+    return;
+  }
+
+  if (currentChannel === channel) {
+    hideZapper();
+    showChannelToast(channel.name);
+    return;
+  }
+
+  selectChannel(channel);
+  const activated = activateChannel(channel);
+
+  if (activated) {
+    hideZapper();
+    showChannelToast(channel.name);
+  }
+  // Si el canal no está al aire, el selector queda abierto para elegir otro.
 }
 
 function reloadLiveFrame() {
@@ -910,7 +1056,28 @@ elements.player.addEventListener("playing", () => {
   }
 });
 
-window.CanalesArgCambiarCanal = changeChannel;
+window.CanalesArgCambiarCanal = stepZapper;
+window.CanalesArgZapperPaso = stepZapper;
+window.CanalesArgZapperEnter = commitZapper;
+window.CanalesArgCerrarZapper = hideZapper;
+
+// En la versión web (o con teclado conectado) también responde a las flechas.
+document.addEventListener("keydown", (event) => {
+  if (!isPlayerFullscreen()) {
+    return;
+  }
+
+  if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    event.preventDefault();
+    stepZapper(event.key === "ArrowUp" ? -1 : 1);
+  } else if (event.key === "Enter" && zapper.visible) {
+    event.preventDefault();
+    commitZapper();
+  } else if (event.key === "Escape" && zapper.visible) {
+    event.preventDefault();
+    hideZapper();
+  }
+});
 
 function initialize() {
   channels
