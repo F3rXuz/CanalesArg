@@ -162,6 +162,7 @@ const elements = {
   channelZapper: document.getElementById("channelZapper"),
   zapperSurface: document.getElementById("zapperSurface"),
   zapperList: document.getElementById("zapperList"),
+  zapperWheel: document.getElementById("zapperWheel"),
   zapperFocus: document.getElementById("zapperFocus"),
 };
 
@@ -183,6 +184,16 @@ const zapper = {
   built: false,
   commitTimer: 0,
   recenterTimer: 0,
+};
+
+// Estado del arrastre con el dedo sobre la rueda de canales.
+const zapperDrag = {
+  active: false,
+  startY: 0,
+  startTransform: 0,
+  startCursor: 0,
+  step: 0,
+  moved: false,
 };
 
 // Estado del reproductor HLS. El "watchdog" vigila que el video avance y
@@ -836,6 +847,13 @@ function buildZapper() {
       item.append(number, text);
 
       item.addEventListener("click", () => {
+        // Si venía de un arrastre, este clic se descarta: el usuario estaba
+        // moviendo la rueda, no eligiendo ese canal.
+        if (zapperDrag.moved) {
+          zapperDrag.moved = false;
+          return;
+        }
+
         zapper.cursor = Number(item.dataset.position);
         zapper.index = index;
         updateZapperSelection({ animate: true });
@@ -954,6 +972,164 @@ function updateZapperSelection({ animate = true } = {}) {
   positionZapper(animate);
   scheduleZapperRecenter();
 }
+
+// --- Arrastre táctil de la rueda de canales ---
+// En el celular la lista se mueve con el dedo: el canal que queda en la
+// marca del centro es el que va quedando marcado.
+
+function zapperCurrentTransform() {
+  const list = elements.zapperList;
+  const match = /translateY\((-?\d+(?:\.\d+)?)px\)/.exec(
+    (list && list.style.transform) || "",
+  );
+  return match ? Number(match[1]) : 0;
+}
+
+// Desplaza la rueda sin animación, para que siga al dedo en el acto.
+function zapperSetTransform(value) {
+  const list = elements.zapperList;
+  if (!list) {
+    return;
+  }
+
+  list.style.transition = "none";
+  list.style.transform = `translateY(${value}px)`;
+  void list.offsetHeight;
+  list.style.transition = "";
+}
+
+function zapperApplyCursor(cursor) {
+  if (cursor === zapper.cursor) {
+    return;
+  }
+
+  zapper.cursor = cursor;
+  zapper.index = ((cursor % channels.length) + channels.length) % channels.length;
+  syncZapperSelection();
+}
+
+function startZapperDrag(clientY) {
+  if (!isPlayerFullscreen() || !elements.zapperList) {
+    return;
+  }
+
+  const items = elements.zapperList.children;
+  if (!items.length) {
+    return;
+  }
+
+  if (!zapper.visible && !openZapper()) {
+    return;
+  }
+
+  // Mientras se arrastra no se cambia de canal solo.
+  clearTimeout(zapper.commitTimer);
+  clearTimeout(zapper.recenterTimer);
+  zapper.commitTimer = 0;
+  zapper.recenterTimer = 0;
+
+  zapperDrag.active = true;
+  zapperDrag.moved = false;
+  zapperDrag.startY = clientY;
+  zapperDrag.startTransform = zapperCurrentTransform();
+  zapperDrag.startCursor = zapper.cursor;
+  zapperDrag.step =
+    items.length > 1
+      ? items[1].offsetTop - items[0].offsetTop
+      : items[0].offsetHeight;
+
+  if (!(zapperDrag.step > 0)) {
+    zapperDrag.step = items[0].offsetHeight;
+  }
+}
+
+function moveZapperDrag(clientY) {
+  if (!zapperDrag.active) {
+    return;
+  }
+
+  const delta = clientY - zapperDrag.startY;
+  if (Math.abs(delta) > 6) {
+    zapperDrag.moved = true;
+  }
+
+  zapperSetTransform(zapperDrag.startTransform + delta);
+
+  if (zapperDrag.step > 0) {
+    const total = elements.zapperList.children.length;
+    const steps = Math.round(-delta / zapperDrag.step);
+    zapperApplyCursor(
+      Math.max(0, Math.min(total - 1, zapperDrag.startCursor + steps)),
+    );
+  }
+}
+
+function endZapperDrag() {
+  if (!zapperDrag.active) {
+    return;
+  }
+
+  zapperDrag.active = false;
+
+  // Centra el canal que quedó marcado y lo deja listo para tocar.
+  updateZapperSelection({ animate: true });
+}
+
+function setupZapperDrag() {
+  const wheel = elements.zapperWheel;
+  if (!wheel) {
+    return;
+  }
+
+  wheel.addEventListener(
+    "touchstart",
+    (event) => {
+      if (!event.touches.length) {
+        return;
+      }
+      startZapperDrag(event.touches[0].clientY);
+    },
+    { passive: true },
+  );
+
+  wheel.addEventListener(
+    "touchmove",
+    (event) => {
+      if (!zapperDrag.active || !event.touches.length) {
+        return;
+      }
+      // Evita que el teléfono haga scroll de la página mientras se gira.
+      event.preventDefault();
+      moveZapperDrag(event.touches[0].clientY);
+    },
+    { passive: false },
+  );
+
+  wheel.addEventListener("touchend", () => endZapperDrag(), { passive: true });
+  wheel.addEventListener("touchcancel", () => endZapperDrag(), { passive: true });
+
+  // También con mouse, para probarlo en la PC.
+  wheel.addEventListener("mousedown", (event) => {
+    if (event.button !== 0) {
+      return;
+    }
+    startZapperDrag(event.clientY);
+  });
+
+  window.addEventListener("mousemove", (event) => {
+    if (zapperDrag.active) {
+      moveZapperDrag(event.clientY);
+    }
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (zapperDrag.active) {
+      endZapperDrag();
+    }
+  });
+}
+
+setupZapperDrag();
 
 function resetZapperCommit() {
   clearTimeout(zapper.commitTimer);
