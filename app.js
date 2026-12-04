@@ -161,6 +161,7 @@ const elements = {
   signalStatus: document.getElementById("signalStatus"),
   channelZapper: document.getElementById("channelZapper"),
   zapperList: document.getElementById("zapperList"),
+  zapperFocus: document.getElementById("zapperFocus"),
 };
 
 let hlsInstance = null;
@@ -172,11 +173,15 @@ let hiddenSince = 0;
 // Selector de canales para control remoto. Se abre con arriba/abajo, recorre
 // la lista en bucle y cambia al canal elegido con Enter o al detenerse.
 const ZAPPER_COMMIT_MS = 2500;
+const ZAPPER_COPIES = 3;
+const ZAPPER_RECENTER_MS = 240;
 const zapper = {
   index: 0,
+  cursor: 0,
   visible: false,
   built: false,
   commitTimer: 0,
+  recenterTimer: 0,
 };
 
 // Estado del reproductor HLS. El "watchdog" vigila que el video avance y
@@ -780,61 +785,157 @@ function buildZapper() {
     return;
   }
 
-  channels.forEach((channel, index) => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "channel-zapper__item";
-    item.dataset.channelId = channel.id;
-    item.style.setProperty("--accent", channel.accent);
-    item.setAttribute("role", "option");
-    item.setAttribute("aria-label", channel.name);
+  // Se dibujan tres copias de la lista. La del medio es la que se usa; las
+  // otras dos permiten que la rueda siga girando al llegar al principio o al
+  // final sin que el canal seleccionado se mueva del centro.
+  for (let copy = 0; copy < ZAPPER_COPIES; copy += 1) {
+    channels.forEach((channel, index) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "channel-zapper__item";
+      item.dataset.channelId = channel.id;
+      item.dataset.channelIndex = String(index);
+      item.dataset.position = String(copy * channels.length + index);
+      item.style.setProperty("--accent", channel.accent);
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-label", channel.name);
 
-    const number = document.createElement("span");
-    number.className = "channel-zapper__number";
-    number.textContent = String(index + 1).padStart(2, "0");
+      const number = document.createElement("span");
+      number.className = "channel-zapper__number";
+      number.textContent = String(index + 1).padStart(2, "0");
 
-    const text = document.createElement("span");
-    text.className = "channel-zapper__text";
+      const text = document.createElement("span");
+      text.className = "channel-zapper__text";
 
-    const name = document.createElement("span");
-    name.className = "channel-zapper__name";
-    name.textContent = channel.name;
+      const name = document.createElement("span");
+      name.className = "channel-zapper__name";
+      name.textContent = channel.name;
 
-    const tag = document.createElement("span");
-    tag.className = "channel-zapper__tag";
-    tag.textContent = channel.tag;
+      const tag = document.createElement("span");
+      tag.className = "channel-zapper__tag";
+      tag.textContent = channel.tag;
 
-    text.append(name, tag);
-    item.append(number, text);
+      text.append(name, tag);
+      item.append(number, text);
 
-    item.addEventListener("click", () => {
-      highlightZapper(index, { scroll: false });
-      commitZapper();
+      item.addEventListener("click", () => {
+        zapper.cursor = Number(item.dataset.position);
+        zapper.index = index;
+        updateZapperSelection({ animate: true });
+        commitZapper();
+      });
+
+      elements.zapperList.append(item);
     });
+  }
 
-    elements.zapperList.append(item);
+  // Al terminar la animación se salta a la posición equivalente dentro de la
+  // copia del medio: las tres copias son idénticas, así que no se nota.
+  elements.zapperList.addEventListener("transitionend", (event) => {
+    if (event.propertyName === "transform") {
+      scheduleZapperRecenter();
+    }
   });
 
   zapper.built = true;
+
+  // Si el navegador no dispara transitionend (por ejemplo con movimiento
+  // reducido) igual se recentra la rueda después de la animación.
+  elements.zapperList.addEventListener("transitionrun", () => {
+    clearTimeout(zapper.recenterTimer);
+    zapper.recenterTimer = setTimeout(scheduleZapperRecenter, ZAPPER_RECENTER_MS);
+  });
 }
 
-function highlightZapper(index, { scroll = true } = {}) {
-  const items = elements.zapperList.querySelectorAll(".channel-zapper__item");
-  if (!items.length) {
+function syncZapperSelection() {
+  const items = elements.zapperList.children;
+  let selected = items[zapper.cursor];
+
+  // Si se pulsó muchas veces seguidas y se salió de la lista, se vuelve a la
+  // copia del medio con el mismo canal: el contenido es idéntico.
+  if (!selected) {
+    zapper.cursor = channels.length + zapper.index;
+    selected = items[zapper.cursor];
+  }
+
+  if (!selected) {
     return;
   }
 
-  zapper.index = (index + channels.length) % channels.length;
+  for (let position = 0; position < items.length; position += 1) {
+    const active = position === zapper.cursor;
+    items[position].classList.toggle("is-selected", active);
+    items[position].setAttribute("aria-selected", String(active));
+  }
 
-  items.forEach((item, itemIndex) => {
-    const selected = itemIndex === zapper.index;
-    item.classList.toggle("is-selected", selected);
-    item.setAttribute("aria-selected", String(selected));
+  const channel = channels[zapper.index];
 
-    if (selected && scroll) {
-      item.scrollIntoView({ block: "nearest" });
-    }
-  });
+  if (channel && elements.zapperFocus) {
+    elements.zapperFocus.style.setProperty("--focus-accent", channel.accent);
+  }
+}
+
+// Coloca la rueda para que el canal marcado quede siempre en el centro.
+// La rueda se desplaza; el resaltado (#zapperFocus) queda fijo en el medio.
+function positionZapper(animate) {
+  const list = elements.zapperList;
+  const wheel = list ? list.parentElement : null;
+  const selected = list ? list.children[zapper.cursor] : null;
+
+  if (!list || !wheel || !selected) {
+    return;
+  }
+
+  const itemHeight = selected.offsetHeight;
+
+  // La marca del centro usa el mismo alto que un canal.
+  const focus = elements.zapperFocus;
+  if (focus && itemHeight) {
+    focus.style.setProperty("--zapper-item-h", `${itemHeight}px`);
+  }
+
+  // El canal marcado va siempre a la misma distancia del inicio de la lista
+  // (offsetTop incluye el espacio entre canales), así queda clavado en el
+  // centro de la rueda.
+  const target =
+    selected.offsetTop + itemHeight / 2 - wheel.clientHeight / 2;
+
+  if (!animate) {
+    list.style.transition = "none";
+    list.style.transform = `translateY(${-target}px)`;
+    void list.offsetHeight;
+    list.style.transition = "";
+    return;
+  }
+
+  list.style.transform = `translateY(${-target}px)`;
+}
+
+// Al salir de la copia del medio, se salta a la posición equivalente sin que
+// se note: el contenido de las tres copias es idéntico. El salto se hace al
+// terminar la animación para que no se vea ningún movimiento raro.
+function scheduleZapperRecenter() {
+  clearTimeout(zapper.recenterTimer);
+  zapper.recenterTimer = 0;
+
+  const total = channels.length;
+
+  if (zapper.cursor >= total && zapper.cursor < total * 2) {
+    return;
+  }
+
+  zapper.recenterTimer = setTimeout(() => {
+    const shift = zapper.cursor < total ? total : -total;
+    zapper.cursor += shift;
+    syncZapperSelection();
+    positionZapper(false);
+  }, ZAPPER_RECENTER_MS);
+}
+
+function updateZapperSelection({ animate = true } = {}) {
+  syncZapperSelection();
+  positionZapper(animate);
+  scheduleZapperRecenter();
 }
 
 function resetZapperCommit() {
@@ -852,11 +953,12 @@ function openZapper() {
   if (!zapper.visible) {
     const currentIndex = channels.indexOf(currentChannel);
     zapper.index = currentIndex >= 0 ? currentIndex : 0;
+    zapper.cursor = channels.length + zapper.index;
   }
 
   elements.channelZapper.hidden = false;
   zapper.visible = true;
-  highlightZapper(zapper.index);
+  updateZapperSelection({ animate: false });
   setNativeZapperVisible(true);
   resetZapperCommit();
   return true;
@@ -864,7 +966,9 @@ function openZapper() {
 
 function hideZapper() {
   clearTimeout(zapper.commitTimer);
+  clearTimeout(zapper.recenterTimer);
   zapper.commitTimer = 0;
+  zapper.recenterTimer = 0;
 
   if (!zapper.visible && elements.channelZapper.hidden) {
     return;
@@ -875,7 +979,7 @@ function hideZapper() {
   setNativeZapperVisible(false);
 }
 
-// Arriba/abajo: abre el selector (si hace falta) y mueve la selección en bucle.
+// Arriba/abajo: abre el selector (si hace falta) y mueve la rueda en bucle.
 function stepZapper(direction) {
   if (!isPlayerFullscreen()) {
     return;
@@ -887,7 +991,10 @@ function stepZapper(direction) {
   }
 
   const step = Number(direction) < 0 ? -1 : 1;
-  highlightZapper(zapper.index + step);
+  zapper.cursor += step;
+  zapper.index =
+    (zapper.index + step + channels.length) % channels.length;
+  updateZapperSelection({ animate: true });
   resetZapperCommit();
 
   if (!wasVisible) {
@@ -1060,6 +1167,22 @@ window.CanalesArgCambiarCanal = stepZapper;
 window.CanalesArgZapperPaso = stepZapper;
 window.CanalesArgZapperEnter = commitZapper;
 window.CanalesArgCerrarZapper = hideZapper;
+
+// Si cambia el tamaño de la ventana (rotación, teclado, otra TV) se vuelve a
+// centrar la rueda sin animación para que el canal siga en el medio.
+window.addEventListener("resize", () => {
+  if (zapper.visible) {
+    positionZapper(false);
+  }
+});
+
+// Al volver de segundo plano los tamaños pueden cambiar (rotación, otra
+// densidad): se vuelve a centrar el canal marcado.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && zapper.visible) {
+    requestAnimationFrame(() => positionZapper(false));
+  }
+});
 
 // En la versión web (o con teclado conectado) también responde a las flechas.
 document.addEventListener("keydown", (event) => {

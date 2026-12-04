@@ -45,6 +45,6 @@ Opciones: `-Apk <ruta>` para elegir un APK, `-NoLaunch` para no abrirla y `-Paus
 
 Los botones muestran únicamente la imagen de cada canal, sin textos superpuestos. Las imágenes se ajustan dentro del botón para que el logo se vea completo.
 
-En pantalla completa, con el control remoto, las flechas **arriba** y **abajo** abren un selector de canales a la izquierda y lo recorren en bucle. El canal marcado se reproduce al presionar **Enter** o al detenerse 2,5 segundos; **Atrás** cierra el selector sin salir del canal.
+En pantalla completa, con el control remoto, las flechas **arriba** y **abajo** abren un selector de canales a la izquierda y lo recorren en bucle. El canal marcado queda siempre en el centro de la lista y la rueda se desplaza por detrás. El canal se reproduce al presionar **Enter** o al detenerse 2,5 segundos; **Atrás** cierra el selector sin salir del canal.
 
 No requiere dependencias ni servidor: usa HTML, CSS y JavaScript nativos.

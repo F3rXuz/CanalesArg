@@ -223,16 +223,64 @@ h1 {
   font-size: 0.72rem;
 }
 
+.channel-zapper__wheel {
+  position: relative;
+  flex: 1 1 auto;
+  height: min(52vh, 460px);
+  min-height: 190px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    transparent 0,
+    rgba(0, 0, 0, 0.25) 9%,
+    #000 30%,
+    #000 70%,
+    rgba(0, 0, 0, 0.25) 91%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0,
+    rgba(0, 0, 0, 0.25) 9%,
+    #000 30%,
+    #000 70%,
+    rgba(0, 0, 0, 0.25) 91%,
+    transparent 100%
+  );
+}
+
+/* Marca fija en el centro: el canal elegido nunca se mueve de acá. */
+.channel-zapper__focus {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 2;
+  width: 100%;
+  height: var(--zapper-item-h, 54px);
+  transform: translateY(-50%);
+  border-radius: 14px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--focus-accent, #75c9f2) 30%, transparent),
+    color-mix(in srgb, var(--focus-accent, #75c9f2) 12%, transparent)
+  );
+  box-shadow:
+    inset 4px 0 0 var(--focus-accent, #75c9f2),
+    0 0 0 1px color-mix(in srgb, var(--focus-accent, #75c9f2) 45%, transparent);
+  pointer-events: none;
+}
+
 .channel-zapper__list {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.channel-zapper__list::-webkit-scrollbar {
-  display: none;
+  overflow: hidden;
+  transform: translateY(0);
+  transition: transform 0.18s ease-out;
+  will-change: transform;
+  pointer-events: auto;
 }
 
 .channel-zapper__item {
@@ -250,20 +298,20 @@ h1 {
   text-align: left;
   cursor: pointer;
   transition:
-    background 0.14s ease,
     color 0.14s ease,
-    transform 0.14s ease;
+    opacity 0.14s ease;
 }
 
 .channel-zapper__item:hover {
-  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
 }
 
 .channel-zapper__item.is-selected {
-  background: color-mix(in srgb, var(--accent) 22%, rgba(255, 255, 255, 0.05));
   color: #fff;
-  box-shadow: inset 4px 0 0 var(--accent);
-  transform: translateX(4px);
+}
+
+.channel-zapper__item.is-selected .channel-zapper__name {
+  font-weight: 800;
 }
 
 .channel-zapper__number {
@@ -276,7 +324,7 @@ h1 {
 }
 
 .channel-zapper__item.is-selected .channel-zapper__number {
-  color: var(--accent);
+  color: var(--focus-accent, var(--accent));
 }
 
 .channel-zapper__text {
@@ -581,6 +629,11 @@ h1 {
     max-height: calc(100vh - 24px);
     padding: 12px;
     border-radius: 18px;
+  }
+
+  .channel-zapper__wheel {
+    height: min(48vh, 260px);
+    min-height: 150px;
   }
 
   .channel-zapper__item {
