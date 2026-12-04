@@ -175,6 +175,7 @@ let hiddenSince = 0;
 // Selector de canales para control remoto. Se abre con arriba/abajo, recorre
 // la lista en bucle y cambia al canal elegido con Enter o al detenerse.
 const ZAPPER_COMMIT_MS = 2500;
+const ZAPPER_DRAG_COMMIT_MS = 1500;
 const ZAPPER_COPIES = 3;
 const ZAPPER_RECENTER_MS = 240;
 const zapper = {
@@ -1071,8 +1072,16 @@ function endZapperDrag() {
 
   zapperDrag.active = false;
 
-  // Centra el canal que quedó marcado y lo deja listo para tocar.
+  // Centra el canal que quedó marcado.
   updateZapperSelection({ animate: true });
+
+  if (zapperDrag.moved) {
+    // Al soltar el arrastre, el canal marcado se abre solo tras un instante.
+    resetZapperCommit(ZAPPER_DRAG_COMMIT_MS);
+  } else {
+    clearTimeout(zapper.commitTimer);
+    zapper.commitTimer = 0;
+  }
 }
 
 function setupZapperDrag() {
@@ -1131,9 +1140,9 @@ function setupZapperDrag() {
 
 setupZapperDrag();
 
-function resetZapperCommit() {
+function resetZapperCommit(delay = ZAPPER_COMMIT_MS) {
   clearTimeout(zapper.commitTimer);
-  zapper.commitTimer = setTimeout(commitZapper, ZAPPER_COMMIT_MS);
+  zapper.commitTimer = setTimeout(commitZapper, delay);
 }
 
 function openZapper() {
@@ -1360,17 +1369,24 @@ window.CanalesArgZapperPaso = stepZapper;
 window.CanalesArgZapperEnter = commitZapper;
 window.CanalesArgCerrarZapper = hideZapper;
 
-// Con pantalla táctil, tocar la pantalla completa abre el selector; si ya
-// está abierto, tocar fuera de la lista lo cierra.
-elements.zapperSurface.addEventListener("click", () => {
+// Con pantalla táctil, tocar la pantalla debe mostrar el selector en el
+// primer toque. Algunos teléfonos se comen el "click" (micro-movimientos del
+// dedo, controles del video, etc.), por eso se atiende también touchstart.
+function showZapperFromTouch() {
   if (!isPlayerFullscreen()) {
     return;
   }
 
-  if (zapper.visible) {
-    hideZapper();
-  } else {
-    openZapper();
+  openZapper();
+}
+
+elements.zapperSurface.addEventListener("click", showZapperFromTouch);
+elements.zapperSurface.addEventListener("touchstart", showZapperFromTouch, {
+  passive: true,
+});
+elements.zapperSurface.addEventListener("pointerdown", (event) => {
+  if (event.button === 0) {
+    showZapperFromTouch();
   }
 });
 
