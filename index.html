@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Accesos rápidos a canales argentinos." />
+    <title>Canales Arg</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="app-header">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <span class="brand-sun"></span>
+          </span>
+          <div>
+            <p class="eyebrow">Guía rápida</p>
+            <h1>Canales Argentinos</h1>
+          </div>
+        </div>
+        <p class="header-note">Accedé a las 12 señales y mirá las transmisiones disponibles en vivo.</p>
+      </header>
+
+      <section class="player-shell" id="playerShell" hidden>
+        <div class="player-head">
+          <div>
+            <p class="section-label">Reproduciendo</p>
+            <h2 id="playerTitle">TV Pública</h2>
+          </div>
+        </div>
+        <video id="player" controls playsinline></video>
+        <p class="player-note" id="playerNote">Señal AES-128 protegida, reproducida con sus claves.</p>
+      </section>
+
+      <section class="youtube-overlay" id="youtubeOverlay" hidden>
+        <iframe
+          id="youtubeFrame"
+          title="LN+ en vivo"
+          src="about:blank"
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allowfullscreen
+        ></iframe>
+      </section>
+
+      <button
+        type="button"
+        class="zapper-surface"
+        id="zapperSurface"
+        hidden
+        aria-label="Mostrar el selector de canales"
+      ></button>
+
+      <div class="channel-zapper" id="channelZapper" hidden>
+        <div class="channel-zapper__panel">
+          <div class="channel-zapper__wheel" id="zapperWheel">
+            <div class="channel-zapper__focus" id="zapperFocus" aria-hidden="true"></div>
+            <div
+              class="channel-zapper__list"
+              id="zapperList"
+              role="listbox"
+              aria-label="Canales disponibles"
+            ></div>
+          </div>
+        </div>
+      </div>
+
+      <section class="channel-section" aria-label="Primera fila de canales">
+        <div class="channel-grid" id="topChannels"></div>
+      </section>
+
+      <section class="channel-section" aria-label="Segunda fila de canales">
+        <div class="channel-grid" id="bottomChannels"></div>
+      </section>
+
+      <section class="channel-section" aria-label="Tercera fila de canales">
+        <div class="channel-grid" id="moreChannels"></div>
+      </section>
+
+      <div class="signal-status" id="signalStatus" hidden></div>
+
+      <div class="channel-toast" id="channelToast" hidden></div>
+
+    <footer class="app-footer">
+        Canal 4 Jujuy, Canal 7 Jujuy, El Trece y América TV usan HLS. Canal 2 Jujuy, A24, TN, C5N, Crónica, LN+ y El Nueve usan YouTube. Canal 2 Jujuy detecta automáticamente el vivo disponible. Telefe abre la señal oficial de mitelefe.com.
+      </footer>
+    </main>
+
+    <script src="hls.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+# Android build
+android/build/
+android/app/build/
+android/app/src/main/assets/
+.gradle/
+local.properties
+
+# Firmas locales
+*.keystore
+*.jks
+
+# Temporales
+*.log
+*.tmp
+Thumbs.db
+.DS_Store
+
+# Firmas incremental de apksigner
+*.idsig

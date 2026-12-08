@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>En vivo</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+  }
+
+  #player,
+  #player > div,
+  #player iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+  }
+</style>
+</head>
+<body>
+<div id="player"></div>
+<script>
+(function () {
+  var params = new URLSearchParams(window.location.search);
+  var videoId = params.get("id") || "";
+
+  var mount = document.getElementById("player");
+  var player = null;
+  var apiReady = false;
+
+  var retryTimer = 0;
+  var watchdogTimer = 0;
+  var attempt = 0;
+  var lastTime = -1;
+  var lastProgressAt = 0;
+  var lastKickAt = 0;
+  var startedAt = 0;
+  var reported = false;
+
+  function log(message) {
+    try {
+      if (
+        window.CanalesArgAndroid &&
+        typeof window.CanalesArgAndroid.logEvent === "function"
+      ) {
+        window.CanalesArgAndroid.logEvent("YTLIVE " + message);
+      }
+    } catch (error) {
+      // La app sigue funcionando aunque no haya puente de log.
+    }
+  }
+
+  function post(type) {
+    try {
+      parent.postMessage({ source: "canalesarg", type: type }, "*");
+    } catch (error) {
+      // Sin padre no hay aviso que mostrar.
+    }
+  }
+
+  // Diagnóstico: en los vivos getDuration() queda congelado y no marca el
+  // borde en vivo, así que solo se registra una vez.
+  function reportOnce() {
+    if (reported || !player || !player.getVideoData) {
+      return;
+    }
+
+    try {
+      var data = player.getVideoData();
+      if (!data || !data.isLive) {
+        return;
+      }
+
+      reported = true;
+      log(
+        "ready live=1 dvr=" + (data.allowLiveDvr ? 1 : 0) +
+        " cur=" + Math.round(player.getCurrentTime()) +
+        " state=" + player.getPlayerState()
+      );
+    } catch (error) {
+      // Todavía no hay datos del reproductor.
+    }
+  }
+
+  function unmute() {
+    if (!player) {
+      return;
+    }
+
+    try {
+      player.unMute();
+      player.setVolume(100);
+    } catch (error) {
+      // El volumen se puede ajustar igual desde la TV.
+    }
+  }
+
+  function state() {
+    try {
+      return player && player.getPlayerState ? player.getPlayerState() : -1;
+    } catch (error) {
+      return -1;
+    }
+  }
+
+  function currentTime() {
+    try {
+      return player && player.getCurrentTime ? player.getCurrentTime() || 0 : 0;
+    } catch (error) {
+      return 0;
+    }
+  }
+
+  function destroyPlayer() {
+    clearInterval(watchdogTimer);
+    watchdogTimer = 0;
+
+    if (player) {
+      try {
+        player.destroy();
+      } catch (error) {
+        // Si ya estaba destruido, se ignora.
+      }
+      player = null;
+    }
+
+    mount.innerHTML = "";
+  }
+
+  function scheduleRetry(reason) {
+    if (retryTimer || !videoId) {
+      return;
+    }
+
+    attempt += 1;
+    var delay = Math.min(60000, 1500 * Math.pow(2, Math.min(attempt - 1, 5)));
+
+    log("retry " + attempt + " (" + reason + ") en " + delay + " ms");
+    post("reconnecting");
+
+    retryTimer = setTimeout(function () {
+      retryTimer = 0;
+      startPlayer();
+    }, delay);
+  }
+
+  function startWatchdog() {
+    clearInterval(watchdogTimer);
+    lastTime = -1;
+    lastProgressAt = Date.now();
+    lastKickAt = 0;
+    startedAt = Date.now();
+
+    watchdogTimer = setInterval(function () {
+      var now = Date.now();
+      var playerState = state();
+      var time = currentTime();
+
+      if (time > lastTime + 0.1) {
+        lastTime = time;
+        lastProgressAt = now;
+
+        if (playerState === 1 && attempt > 0) {
+          attempt = 0;
+          log("recuperado");
+          post("recovered");
+        }
+
+        return;
+      }
+
+      var stalledFor = now - lastProgressAt;
+
+      if (playerState === 0) {
+        // El vivo terminó o se cortó: se vuelve a cargar el video.
+        scheduleRetry("ended");
+        return;
+      }
+
+      if (retryTimer) {
+        return;
+      }
+
+      // Si lleva demasiado tiempo sin avanzar, se descarta el reproductor.
+      if (stalledFor > 30000) {
+        scheduleRetry("sin reacción");
+        return;
+      }
+
+      // Empujones suaves: reanuda la reproducción sin recrear el iframe.
+      if (stalledFor < 10000 || now - lastKickAt < 15000) {
+        return;
+      }
+
+      lastKickAt = now;
+      log("watchdog state=" + playerState + " " + Math.round(stalledFor / 1000) + "s");
+
+      try {
+        unmute();
+        player.playVideo();
+      } catch (error) {
+        // Se reintenta en la próxima vuelta o se reconstruye.
+      }
+    }, 3000);
+  }
+
+  function onReady() {
+    apiReady = true;
+    try {
+      sessionStorage.removeItem("ytLiveRetries");
+    } catch (error) {
+      // Sin sessionStorage se sigue igual.
+    }
+
+    log("ready");
+    try {
+      player.playVideo();
+      unmute();
+    } catch (error) {
+      // El watchdog insiste.
+    }
+    reportOnce();
+
+    // El embed a veces arranca muteado o pausado; se insiste unos segundos.
+    [1200, 3000, 6000, 12000, 20000].forEach(function (delay) {
+      setTimeout(function () {
+        if (!player) {
+          return;
+        }
+
+        unmute();
+
+        if (state() !== 1) {
+          try {
+            player.playVideo();
+          } catch (error) {
+            // Se reintenta en el próximo intento.
+          }
+        }
+
+        reportOnce();
+      }, delay);
+    });
+  }
+
+  function onStateChange(event) {
+    log("state " + event.data);
+
+    if (event.data === 1 || event.data === 3) {
+      unmute();
+    }
+
+    if (event.data === 1) {
+      reportOnce();
+      if (attempt > 0) {
+        attempt = 0;
+        hideSignal();
+      }
+    }
+
+    if (event.data === 0) {
+      scheduleRetry("ended");
+    }
+  }
+
+  function hideSignal() {
+    post("recovered");
+  }
+
+  function onError(event) {
+    log("error " + event.data);
+    scheduleRetry("error " + event.data);
+  }
+
+  function startPlayer() {
+    if (!videoId) {
+      log("sin-id");
+      return;
+    }
+
+    if (!apiReady || !window.YT || !window.YT.Player) {
+      log("api no lista");
+      return;
+    }
+
+    destroyPlayer();
+
+    var target = document.createElement("div");
+    mount.appendChild(target);
+
+    player = new YT.Player(target, {
+      width: "100%",
+      height: "100%",
+      videoId: videoId,
+      playerVars: {
+        autoplay: 1,
+        playsinline: 1,
+        controls: 1,
+        rel: 0,
+        modestbranding: 1,
+        iv_load_policy: 3,
+        fs: 1
+      },
+      events: {
+        onReady: onReady,
+        onStateChange: onStateChange,
+        onError: onError
+      }
+    });
+
+    startWatchdog();
+  }
+
+  // Estado interno expuesto para diagnóstico (no afecta la reproducción).
+  window.CanalesArgYtDebug = function () {
+    return {
+      state: state(),
+      time: currentTime(),
+      attempt: attempt,
+      retrying: !!retryTimer,
+      apiReady: apiReady
+    };
+  };
+
+  window.onYouTubeIframeAPIReady = function () {
+    apiReady = true;
+    startPlayer();
+  };
+
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+
+    if (!data || typeof data !== "object" || data.source !== "canalesarg") {
+      return;
+    }
+
+    if (data.type !== "resume") {
+      return;
+    }
+
+    log("resume");
+
+    if (!player) {
+      startPlayer();
+      return;
+    }
+
+    // Se fuerza una revisión inmediata del watchdog.
+    lastProgressAt = Date.now() - 6000;
+
+    if (state() !== 1) {
+      try {
+        unmute();
+        player.playVideo();
+      } catch (error) {
+        scheduleRetry("resume");
+      }
+    }
+  });
+
+  // Si la API de YouTube no cargó (red caída al abrir), se recarga la página
+  // con un límite para no entrar en un bucle infinito.
+  setTimeout(function () {
+    if (apiReady) {
+      return;
+    }
+
+    var retries = 0;
+    try {
+      retries = Number(sessionStorage.getItem("ytLiveRetries") || 0);
+    } catch (error) {
+      retries = 0;
+    }
+
+    log("api timeout intento " + retries);
+
+    if (retries < 8) {
+      try {
+        sessionStorage.setItem("ytLiveRetries", String(retries + 1));
+      } catch (error) {
+        // Sin sessionStorage se recarga igual.
+      }
+      location.reload();
+    }
+  }, 20000);
+
+  var api = document.createElement("script");
+  api.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(api);
+})();
+</script>
+</body>
+</html>
