@@ -741,3 +741,27 @@ h1 {
     padding-top: 8px;
   }
 }
+
+html.is-direct-channel,
+html.is-direct-channel body {
+  background: #000;
+}
+
+html.is-direct-channel .app {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.watch-transition-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  color: #cbd5e1;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}

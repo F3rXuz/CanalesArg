@@ -196,20 +196,35 @@ public class MainActivity extends Activity {
                     + "+'.ytp-ad-progress-bar-container{display:none!important;}'"
                     + "+'.ytp-ad-preview-container,.ytp-ad-persistent-progress-bar-container,"
                     + ".ytp-ad-underlay,.ytp-ad-message-overlay{display:none!important;}';"
-                    + "var style=null;"
+                    + "var style=null,bootCover=null,bootStarted=Date.now();"
                     + "function ensureStyle(){"
+                    + "var parent=document.head||document.documentElement;"
                     + "var old=document.getElementById('canales-watch-style');"
                     + "if(old){style=old;}"
                     + "if(style&&!style.isConnected){style=null;}"
-                    + "if(!style&&document.head){"
+                    + "if(!style&&parent){"
                     + "style=document.createElement('style');"
                     + "style.id='canales-watch-style';"
-                    + "document.head.appendChild(style);"
+                    + "parent.appendChild(style);"
                     + "}"
                     + "if(style&&style.textContent!==css){style.textContent=css;}"
+                    + "if(!bootCover&&parent&&(Date.now()-bootStarted)<4500){"
+                    + "var oldCov=document.getElementById('canales-watch-boot-cover');"
+                    + "if(oldCov){bootCover=oldCov;}"
+                    + "else{"
+                    + "bootCover=document.createElement('div');"
+                    + "bootCover.id='canales-watch-boot-cover';"
+                    + "bootCover.style.cssText='position:fixed;inset:0;z-index:2147483350;background:#000;pointer-events:none;';"
+                    + "parent.appendChild(bootCover);"
+                    + "}"
+                    + "}"
+                    + "}"
+                    + "function clearBootCover(){"
+                    + "if(bootCover&&bootCover.parentNode){bootCover.parentNode.removeChild(bootCover);}"
+                    + "bootCover=null;"
                     + "}"
                     + "ensureStyle();"
-                    + "setInterval(ensureStyle,4000);"
+                    + "setInterval(ensureStyle,1500);"
                     + "function clickLabels(labels){"
                     + "var nodes=document.querySelectorAll("
                     + "'button,yt-button-renderer,a,tp-yt-paper-button,ytd-button-renderer');"
@@ -352,6 +367,9 @@ public class MainActivity extends Activity {
                     + "}"
                     + "}"
                     + "var now=Date.now();"
+                    + "if((v&&!v.paused&&!v.error&&v.readyState>=2&&v.videoWidth>0)||(now-bootStarted>4500)){"
+                    + "clearBootCover();"
+                    + "}"
                     + "if(v&&!v.paused&&!v.error&&v.currentTime>lastTime+0.2){"
                     + "lastTime=v.currentTime;"
                     + "stuckSince=0;"
@@ -370,7 +388,281 @@ public class MainActivity extends Activity {
                     + "}"
                     + "}"
                     + "tick();"
-                    + "setInterval(tick,800);"
+                    + "setInterval(tick,400);"
+                    + "})();";
+
+    // Selector de canales superpuesto para el modo watch (A24 y Crónica) con el
+    // mismo scroll táctil y de control remoto que el resto de los canales.
+    private static final String WATCH_ZAPPER_SCRIPT =
+            "(function(){"
+                    + "if(window.__canalesWatchZapper){return;}"
+                    + "window.__canalesWatchZapper=true;"
+                    + "var CHANNELS=["
+                    + "{id:'canal-2-jujuy',name:'Canal 2 Jujuy',tag:'Jujuy',accent:'#75c9f2'},"
+                    + "{id:'canal-7-jujuy',name:'Canal 7 Jujuy',tag:'Jujuy',accent:'#ffb347'},"
+                    + "{id:'canal-4-jujuy',name:'Canal 4 Jujuy',tag:'Jujuy',accent:'#4c8dff'},"
+                    + "{id:'cronica',name:'Crónica',tag:'Noticias 24/7',accent:'#f5a623',vid:'hw4uHyct4vg'},"
+                    + "{id:'a24',name:'A24',tag:'Noticias 24/7',accent:'#ff4f81',vid:'ArKbAx1K-2U'},"
+                    + "{id:'tn',name:'TN',tag:'Noticias 24/7',accent:'#ff8a3d'},"
+                    + "{id:'c5n',name:'C5N',tag:'Noticias 24/7',accent:'#e63946'},"
+                    + "{id:'la-nacion-mas',name:'LN+',tag:'Noticias y análisis',accent:'#b28cff'},"
+                    + "{id:'telefe',name:'Telefe',tag:'Canal 11',accent:'#4fb0ff'},"
+                    + "{id:'eltrece',name:'El Trece',tag:'El Trece',accent:'#ff5f6d'},"
+                    + "{id:'elnueve',name:'El Nueve',tag:'El Nueve',accent:'#ffd166'},"
+                    + "{id:'america',name:'América TV',tag:'Canal 2',accent:'#7ae582'}"
+                    + "];"
+                    + "var COPIES=3,COMMIT_MS=2500,DRAG_COMMIT_MS=1500,RECENTER_MS=240;"
+                    + "var css="
+                    + "'#canales-watch-zapper-surface{position:fixed;inset:0;z-index:2147483400;background:transparent;border:0;padding:0;margin:0;pointer-events:auto;touch-action:manipulation;}'"
+                    + "+'#canales-watch-zapper-backdrop{position:fixed;inset:0;z-index:2147483450;background:transparent;}'"
+                    + "+'#canales-watch-zapper{position:fixed;inset:0 auto 0 0;z-index:2147483500;display:flex;align-items:stretch;width:min(390px,88vw);padding:6px 0 6px 14px;background:transparent;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;box-sizing:border-box;}'"
+                    + "+'#canales-watch-zapper[hidden],#canales-watch-zapper-surface[hidden],#canales-watch-zapper-backdrop[hidden]{display:none!important;}'"
+                    + "+'.cwz-panel{display:flex;flex-direction:column;width:100%;height:calc(100vh - 12px);max-height:calc(100vh - 12px);padding:16px;border:1px solid rgba(148,163,184,0.34);border-radius:22px;background:rgba(4,10,20,0.68);box-shadow:0 28px 80px rgba(0,0,0,0.45);backdrop-filter:blur(14px);pointer-events:auto;box-sizing:border-box;}'"
+                    + "+'.cwz-wheel{position:relative;flex:1 1 auto;height:auto;min-height:0;overflow:hidden;touch-action:none;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,0.25) 9%,#000 30%,#000 70%,rgba(0,0,0,0.25) 91%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,0.25) 9%,#000 30%,#000 70%,rgba(0,0,0,0.25) 91%,transparent 100%);}'"
+                    + "+'.cwz-focus{position:absolute;top:50%;left:0;z-index:2;width:100%;height:var(--cwz-item-h,58px);transform:translateY(-50%);border-radius:14px;background:linear-gradient(90deg,rgba(117,201,242,0.28),rgba(117,201,242,0.10));box-shadow:inset 4px 0 0 var(--cwz-accent,#75c9f2);pointer-events:none;}'"
+                    + "+'.cwz-list{position:relative;z-index:1;display:flex;flex-direction:column;gap:4px;transform:translateY(0);will-change:transform;}'"
+                    + "+'.cwz-item{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:10px 14px;border:0;border-radius:16px;background:transparent;color:#cbd5e1;font:inherit;text-align:left;cursor:pointer;box-sizing:border-box;}'"
+                    + "+'.cwz-item.is-selected{color:#fff;}'"
+                    + "+'.cwz-num{flex:0 0 auto;min-width:34px;color:#64748b;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;}'"
+                    + "+'.cwz-item.is-selected .cwz-num{color:var(--cwz-accent,#75c9f2);}'"
+                    + "+'.cwz-text{min-width:0;display:flex;flex-direction:column;}'"
+                    + "+'.cwz-name{display:block;overflow:hidden;font-size:22px;font-weight:700;text-overflow:ellipsis;white-space:nowrap;line-height:1.2;}'"
+                    + "+'.cwz-tag{display:block;overflow:hidden;color:#94a3b8;font-size:13px;text-overflow:ellipsis;white-space:nowrap;line-height:1.2;}'"
+                    + "+'@media (max-width:700px){.cwz-item{min-height:74px;padding:14px 12px;}.cwz-name{font-size:18px;}}';"
+                    + "var style=null,root=null,surface=null,backdrop=null,wheel=null,focusBar=null,list=null;"
+                    + "var state={visible:false,index:0,cursor:CHANNELS.length,offset:0,commitTimer:0,recenterTimer:0,wheelAcc:0};"
+                    + "var drag={active:false,pointerId:null,startY:0,startOffset:0,moved:false,targetItem:null};"
+                    + "function currentIndexFromUrl(){"
+                    + "var vid=window.__canalesWatchVideoId||'';"
+                    + "if(!vid){try{vid=new URLSearchParams(location.search).get('v')||'';}catch(e){}}"
+                    + "for(var i=0;i<CHANNELS.length;i++){if(CHANNELS[i].vid===vid){return i;}}"
+                    + "return 3;"
+                    + "}"
+                    + "function notifyVisible(v){"
+                    + "try{if(window.CanalesArgAndroid&&window.CanalesArgAndroid.setZapperVisible){window.CanalesArgAndroid.setZapperVisible(!!v);}}catch(e){}"
+                    + "}"
+                    + "function ensureDom(){"
+                    + "if(document.head){"
+                    + "if(!style||!style.isConnected){"
+                    + "style=document.getElementById('canales-watch-zapper-style');"
+                    + "if(!style){style=document.createElement('style');style.id='canales-watch-zapper-style';document.head.appendChild(style);}"
+                    + "}"
+                    + "if(style.textContent!==css){style.textContent=css;}"
+                    + "}"
+                    + "var host=document.body||document.documentElement;"
+                    + "if(!host){return false;}"
+                    + "if(!surface||!surface.isConnected){"
+                    + "surface=document.getElementById('canales-watch-zapper-surface');"
+                    + "if(!surface){"
+                    + "surface=document.createElement('button');"
+                    + "surface.id='canales-watch-zapper-surface';"
+                    + "surface.type='button';"
+                    + "surface.setAttribute('aria-label','Mostrar lista de canales');"
+                    + "surface.addEventListener('touchstart',function(){openZapper();},{passive:true});"
+                    + "surface.addEventListener('pointerdown',function(e){if(e.button===0){openZapper();}});"
+                    + "surface.addEventListener('click',function(){openZapper();});"
+                    + "host.appendChild(surface);"
+                    + "}"
+                    + "}"
+                    + "if(!backdrop||!backdrop.isConnected){"
+                    + "backdrop=document.getElementById('canales-watch-zapper-backdrop');"
+                    + "if(!backdrop){"
+                    + "backdrop=document.createElement('div');"
+                    + "backdrop.id='canales-watch-zapper-backdrop';"
+                    + "backdrop.hidden=true;"
+                    + "backdrop.addEventListener('click',function(){hideZapper();});"
+                    + "backdrop.addEventListener('touchstart',function(){hideZapper();},{passive:true});"
+                    + "host.appendChild(backdrop);"
+                    + "}"
+                    + "}"
+                    + "if(!root||!root.isConnected){"
+                    + "root=document.getElementById('canales-watch-zapper');"
+                    + "if(!root){"
+                    + "root=document.createElement('aside');"
+                    + "root.id='canales-watch-zapper';"
+                    + "root.hidden=true;"
+                    + "var panel=document.createElement('div');panel.className='cwz-panel';"
+                    + "wheel=document.createElement('div');wheel.className='cwz-wheel';"
+                    + "focusBar=document.createElement('div');focusBar.className='cwz-focus';"
+                    + "list=document.createElement('div');list.className='cwz-list';"
+                    + "for(var c=0;c<COPIES;c++){"
+                    + "for(var i=0;i<CHANNELS.length;i++){"
+                    + "(function(ch,idx,copy){"
+                    + "var btn=document.createElement('button');btn.type='button';btn.className='cwz-item';"
+                    + "btn.dataset.index=String(idx);btn.dataset.cursor=String(copy*CHANNELS.length+idx);"
+                    + "var num=document.createElement('span');num.className='cwz-num';"
+                    + "num.textContent=String(idx+1).padStart(2,'0');"
+                    + "var txt=document.createElement('span');txt.className='cwz-text';"
+                    + "var nm=document.createElement('span');nm.className='cwz-name';nm.textContent=ch.name;"
+                    + "var tg=document.createElement('span');tg.className='cwz-tag';tg.textContent=ch.tag;"
+                    + "txt.appendChild(nm);txt.appendChild(tg);"
+                    + "btn.appendChild(num);btn.appendChild(txt);"
+                    + "btn.addEventListener('click',function(){if(!drag.moved){selectCursor(Number(btn.dataset.cursor));commitZapper();}});"
+                    + "list.appendChild(btn);"
+                    + "})(CHANNELS[i],i,c);"
+                    + "}"
+                    + "}"
+                    + "wheel.appendChild(focusBar);wheel.appendChild(list);panel.appendChild(wheel);root.appendChild(panel);"
+                    + "bindWheel();host.appendChild(root);"
+                    + "}else{"
+                    + "wheel=root.querySelector('.cwz-wheel');focusBar=root.querySelector('.cwz-focus');list=root.querySelector('.cwz-list');"
+                    + "}"
+                    + "}"
+                    + "return true;"
+                    + "}"
+                    + "function itemMetrics(){"
+                    + "var first=list&&list.children[0];"
+                    + "var second=list&&list.children[1];"
+                    + "var h=first?first.offsetHeight:58;"
+                    + "var step=second&&first?(second.offsetTop-first.offsetTop):(h+4);"
+                    + "return{h:h||58,step:step||62};"
+                    + "}"
+                    + "function applyOffset(offset,animate){"
+                    + "state.offset=offset;"
+                    + "list.style.transition=animate?'transform 180ms cubic-bezier(0.22,1,0.36,1)':'none';"
+                    + "list.style.transform='translateY('+offset+'px)';"
+                    + "}"
+                    + "function markSelected(cursor,idx){"
+                    + "var ch=CHANNELS[idx]||CHANNELS[0];"
+                    + "if(focusBar){focusBar.style.setProperty('--cwz-accent',ch.accent);}"
+                    + "var items=list.children;"
+                    + "for(var i=0;i<items.length;i++){"
+                    + "var on=i===cursor;"
+                    + "items[i].classList.toggle('is-selected',on);"
+                    + "if(on){items[i].style.setProperty('--cwz-accent',ch.accent);}"
+                    + "}"
+                    + "}"
+                    + "function position(animate){"
+                    + "var items=list.children;"
+                    + "var sel=items[state.cursor];"
+                    + "if(!sel||!wheel){return;}"
+                    + "var m=itemMetrics();"
+                    + "if(focusBar){focusBar.style.setProperty('--cwz-item-h',m.h+'px');}"
+                    + "var off=wheel.clientHeight/2-(sel.offsetTop+m.h/2);"
+                    + "markSelected(state.cursor,state.index);"
+                    + "applyOffset(off,animate);"
+                    + "clearTimeout(state.recenterTimer);"
+                    + "if(state.cursor<CHANNELS.length||state.cursor>=CHANNELS.length*2){"
+                    + "state.recenterTimer=setTimeout(function(){"
+                    + "state.cursor=CHANNELS.length+state.index;"
+                    + "position(false);"
+                    + "},animate?RECENTER_MS:0);"
+                    + "}"
+                    + "}"
+                    + "function selectCursor(c){"
+                    + "state.cursor=Math.max(0,Math.min(CHANNELS.length*COPIES-1,c));"
+                    + "state.index=((state.cursor%CHANNELS.length)+CHANNELS.length)%CHANNELS.length;"
+                    + "}"
+                    + "function resetCommit(ms){"
+                    + "clearTimeout(state.commitTimer);"
+                    + "state.commitTimer=setTimeout(commitZapper,ms||COMMIT_MS);"
+                    + "}"
+                    + "function openZapper(){"
+                    + "if(!ensureDom()){return false;}"
+                    + "if(state.visible){resetCommit(COMMIT_MS);return true;}"
+                    + "state.index=currentIndexFromUrl();"
+                    + "state.cursor=CHANNELS.length+state.index;"
+                    + "root.hidden=false;backdrop.hidden=false;surface.hidden=true;"
+                    + "state.visible=true;"
+                    + "notifyVisible(true);"
+                    + "position(false);"
+                    + "resetCommit(COMMIT_MS);"
+                    + "return true;"
+                    + "}"
+                    + "function hideZapper(){"
+                    + "clearTimeout(state.commitTimer);clearTimeout(state.recenterTimer);"
+                    + "state.commitTimer=0;state.recenterTimer=0;drag.active=false;"
+                    + "if(!state.visible){return;}"
+                    + "state.visible=false;"
+                    + "if(root){root.hidden=true;}"
+                    + "if(backdrop){backdrop.hidden=true;}"
+                    + "if(surface){surface.hidden=false;}"
+                    + "notifyVisible(false);"
+                    + "}"
+                    + "function stepZapper(dir){"
+                    + "var step=Number(dir)<0?-1:1;"
+                    + "var was=state.visible;"
+                    + "if(!openZapper()){return;}"
+                    + "if(was){"
+                    + "state.cursor+=step;"
+                    + "state.index=(state.index+step+CHANNELS.length)%CHANNELS.length;"
+                    + "position(true);"
+                    + "}"
+                    + "resetCommit(COMMIT_MS);"
+                    + "}"
+                    + "function commitZapper(){"
+                    + "clearTimeout(state.commitTimer);state.commitTimer=0;"
+                    + "if(!state.visible){return;}"
+                    + "var ch=CHANNELS[state.index];"
+                    + "var activeIdx=currentIndexFromUrl();"
+                    + "hideZapper();"
+                    + "if(!ch||state.index===activeIdx){return;}"
+                    + "try{"
+                    + "var host=document.body||document.documentElement;"
+                    + "if(host&&!document.getElementById('canales-watch-loading')){"
+                    + "var cov=document.createElement('div');"
+                    + "cov.id='canales-watch-loading';"
+                    + "cov.style.cssText='position:fixed;inset:0;z-index:2147483600;background:#000;color:#cbd5e1;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;font-size:17px;font-weight:600;';"
+                    + "cov.textContent='Cargando '+ch.name+'…';"
+                    + "host.appendChild(cov);"
+                    + "}"
+                    + "}catch(e){}"
+                    + "if(ch.vid){"
+                    + "try{if(window.CanalesArgAndroid&&window.CanalesArgAndroid.openYouTubeWatch){window.CanalesArgAndroid.openYouTubeWatch(ch.vid);}}catch(e){}"
+                    + "return;"
+                    + "}"
+                    + "try{if(window.CanalesArgAndroid&&window.CanalesArgAndroid.selectWatchChannel){window.CanalesArgAndroid.selectWatchChannel(ch.id);}}catch(e){}"
+                    + "}"
+                    + "function startDrag(y,target){"
+                    + "if(!state.visible){return;}"
+                    + "clearTimeout(state.commitTimer);clearTimeout(state.recenterTimer);"
+                    + "drag.active=true;drag.startY=y;drag.startOffset=state.offset;drag.moved=false;drag.targetItem=target;"
+                    + "}"
+                    + "function moveDrag(y){"
+                    + "if(!drag.active||!list||!wheel){return;}"
+                    + "var dy=y-drag.startY;"
+                    + "if(Math.abs(dy)>8){drag.moved=true;}"
+                    + "var nextOff=drag.startOffset+dy;"
+                    + "applyOffset(nextOff,false);"
+                    + "var m=itemMetrics();"
+                    + "var centerY=wheel.clientHeight/2-nextOff;"
+                    + "var est=Math.round((centerY-m.h/2)/m.step);"
+                    + "selectCursor(est);"
+                    + "markSelected(state.cursor,state.index);"
+                    + "}"
+                    + "function endDrag(){"
+                    + "if(!drag.active){return;}"
+                    + "drag.active=false;"
+                    + "if(!drag.moved&&drag.targetItem){"
+                    + "selectCursor(Number(drag.targetItem.dataset.cursor));"
+                    + "commitZapper();"
+                    + "return;"
+                    + "}"
+                    + "position(true);"
+                    + "resetCommit(DRAG_COMMIT_MS);"
+                    + "}"
+                    + "function bindWheel(){"
+                    + "wheel.addEventListener('touchstart',function(e){if(e.touches&&e.touches[0]){startDrag(e.touches[0].clientY,e.target.closest('.cwz-item'));}},{passive:true});"
+                    + "wheel.addEventListener('touchmove',function(e){if(drag.active&&e.touches&&e.touches[0]){e.preventDefault();moveDrag(e.touches[0].clientY);}},{passive:false});"
+                    + "wheel.addEventListener('touchend',function(){endDrag();},{passive:true});"
+                    + "wheel.addEventListener('touchcancel',function(){endDrag();},{passive:true});"
+                    + "wheel.addEventListener('mousedown',function(e){if(e.button===0){e.preventDefault();startDrag(e.clientY,e.target.closest('.cwz-item'));}});"
+                    + "window.addEventListener('mousemove',function(e){if(drag.active){moveDrag(e.clientY);}});"
+                    + "window.addEventListener('mouseup',function(){endDrag();});"
+                    + "wheel.addEventListener('wheel',function(e){"
+                    + "e.preventDefault();"
+                    + "state.wheelAcc+=e.deltaY;"
+                    + "if(Math.abs(state.wheelAcc)>=40){"
+                    + "stepZapper(state.wheelAcc>0?1:-1);"
+                    + "state.wheelAcc=0;"
+                    + "}"
+                    + "},{passive:false});"
+                    + "}"
+                    + "window.CanalesArgZapperPaso=stepZapper;"
+                    + "window.CanalesArgZapperEnter=commitZapper;"
+                    + "window.CanalesArgCerrarZapper=hideZapper;"
+                    + "ensureDom();"
+                    + "setInterval(ensureDom,2000);"
                     + "})();";
 
     private static final long MAIN_RETRY_DELAY_MS = 4000;
@@ -409,11 +701,8 @@ public class MainActivity extends Activity {
             public void onProgressChanged(WebView view, int newProgress) {
                 // YouTube tarda en disparar onPageFinished: se inyecta el modo
                 // pantalla completa apenas hay DOM para no mostrar su interfaz.
-                if (watchMode && newProgress >= 10 && webView != null) {
-                    String url = webView.getUrl();
-                    if (url != null && url.contains("youtube.com/watch")) {
-                        webView.evaluateJavascript(WATCH_MODE_SCRIPT, null);
-                    }
+                if (watchMode && newProgress >= 1 && webView != null) {
+                    injectWatchScripts(webView, webView.getUrl());
                 }
             }
         });
@@ -437,22 +726,22 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (watchMode && url != null && url.contains("youtube.com/watch")) {
-                    view.evaluateJavascript(WATCH_MODE_SCRIPT, null);
+                if (watchMode) {
+                    injectWatchScripts(view, url);
                 }
             }
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-                if (watchMode && url != null && url.contains("youtube.com/watch")) {
-                    view.evaluateJavascript(WATCH_MODE_SCRIPT, null);
+                if (watchMode) {
+                    injectWatchScripts(view, url);
                 }
             }
 
             @Override
             public void onPageCommitVisible(WebView view, String url) {
-                if (watchMode && url != null && url.contains("youtube.com/watch")) {
-                    view.evaluateJavascript(WATCH_MODE_SCRIPT, null);
+                if (watchMode) {
+                    injectWatchScripts(view, url);
                 }
             }
 
@@ -569,7 +858,41 @@ public class MainActivity extends Activity {
         if (APP_HOST.equalsIgnoreCase(uri.getHost())) {
             return serveAsset(uri.getPath());
         }
+        if (watchMode && shouldSkipWatchClutter(uri)) {
+            return new WebResourceResponse(
+                    "application/json",
+                    "utf-8",
+                    200,
+                    "OK",
+                    new LinkedHashMap<String, String>(),
+                    new ByteArrayInputStream(new byte[0]));
+        }
         return interceptStreamRequest(uri);
+    }
+
+    private boolean shouldSkipWatchClutter(Uri uri) {
+        String host = uri.getHost();
+        String path = uri.getPath();
+        if (host == null) {
+            return false;
+        }
+        String h = host.toLowerCase(java.util.Locale.US);
+        if (h.contains("doubleclick.net")
+                || h.contains("googlesyndication.com")
+                || h.contains("googleadservices.com")) {
+            return true;
+        }
+        if (path != null && (h.endsWith("youtube.com") || h.endsWith("youtubei.googleapis.com"))) {
+            return path.startsWith("/youtubei/v1/next")
+                    || path.startsWith("/youtubei/v1/guide")
+                    || path.startsWith("/youtubei/v1/browse")
+                    || path.startsWith("/youtubei/v1/live_chat")
+                    || path.startsWith("/youtubei/v1/log_event")
+                    || path.startsWith("/api/stats/")
+                    || path.startsWith("/ptracking")
+                    || path.startsWith("/pagead/");
+        }
+        return false;
     }
 
     private WebResourceResponse serveAsset(String path) {
@@ -853,6 +1176,16 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void injectWatchScripts(WebView view, String url) {
+        if (view == null || url == null || !url.contains("youtube.com/watch")) {
+            return;
+        }
+        String safeVid = watchVideoId == null ? "" : watchVideoId.replaceAll("[^A-Za-z0-9_-]", "");
+        view.evaluateJavascript(
+                "window.__canalesWatchVideoId='" + safeVid + "';" + WATCH_MODE_SCRIPT + WATCH_ZAPPER_SCRIPT,
+                null);
+    }
+
     private void exitYouTubeWatch() {
         watchMode = false;
         watchVideoId = "";
@@ -979,6 +1312,34 @@ public class MainActivity extends Activity {
         public void setZapperVisible(boolean visible) {
             zapperVisible = visible;
         }
+
+        @JavascriptInterface
+        public void selectWatchChannel(final String channelId) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (channelId == null || channelId.isEmpty()) {
+                        return;
+                    }
+                    if ("cronica".equals(channelId)) {
+                        MainActivity.this.openYouTubeWatch("hw4uHyct4vg");
+                        return;
+                    }
+                    if ("a24".equals(channelId)) {
+                        MainActivity.this.openYouTubeWatch("ArKbAx1K-2U");
+                        return;
+                    }
+                    watchMode = false;
+                    watchVideoId = "";
+                    zapperVisible = false;
+                    setImmersiveFullscreen(true);
+                    if (webView != null) {
+                        webView.loadUrl(APP_BASE + "index.html?channel="
+                                + Uri.encode(channelId));
+                    }
+                }
+            });
+        }
     }
 
     private void stepZapper(int direction) {
@@ -1012,12 +1373,16 @@ public class MainActivity extends Activity {
                 if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                     int step = (keyCode == KeyEvent.KEYCODE_DPAD_UP
                             || keyCode == KeyEvent.KEYCODE_CHANNEL_UP) ? -1 : 1;
-                    watchMode = false;
-                    watchVideoId = "";
-                    setImmersiveFullscreen(false);
-                    if (webView != null) {
-                        webView.loadUrl(APP_BASE + "index.html?zap=" + step);
-                    }
+                    stepZapper(step);
+                }
+                return true;
+            }
+            if (zapperVisible
+                    && (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                            || keyCode == KeyEvent.KEYCODE_ENTER
+                            || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                    enterZapper();
                 }
                 return true;
             }
@@ -1051,14 +1416,14 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (watchMode) {
-            exitYouTubeWatch();
-            return;
-        }
-
         if (zapperVisible) {
             webView.evaluateJavascript(
                     "window.CanalesArgCerrarZapper && window.CanalesArgCerrarZapper();", null);
+            return;
+        }
+
+        if (watchMode) {
+            exitYouTubeWatch();
             return;
         }
 

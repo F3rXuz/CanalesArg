@@ -48,6 +48,7 @@ const channels = [
     description: "Crónica TV en vivo las 24 horas, noticias y cobertura nacional.",
     url: "https://www.cronica.com.ar/",
     youtubeWatchId: "hw4uHyct4vg",
+    youtubeUrl: "https://www.youtube.com/embed/hw4uHyct4vg?autoplay=1",
     accent: "#f5a623",
     bg: "#b3001a",
   },
@@ -60,6 +61,7 @@ const channels = [
     description: "Información continua, actualidad y análisis de A24.",
     url: "https://www.a24.com/",
     youtubeWatchId: "ArKbAx1K-2U",
+    youtubeUrl: "https://www.youtube.com/embed/ArKbAx1K-2U?autoplay=1",
     accent: "#ff4f81",
     bg: "#ffffff",
   },
@@ -747,13 +749,15 @@ function activateChannel(channel) {
     return false;
   }
 
-  // Crónica no permite el embed de YouTube: se abre el vivo público en el
-  // WebView principal, que sí lo reproduce (pantalla completa).
+  // Crónica y A24 no permiten el embed de YouTube: se abre el vivo público en el
+  // WebView principal. Mostramos una cortina negra antes de cerrar el reproductor
+  // actual para no volver visualmente a la pantalla principal mientras carga.
   if (channel.youtubeWatchId) {
     if (
       window.CanalesArgAndroid &&
       typeof window.CanalesArgAndroid.openYouTubeWatch === "function"
     ) {
+      showWatchTransitionCover(channel.name);
       stopPlayback();
       closeYouTube();
       hideSignalStatus();
@@ -1467,6 +1471,18 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+function showWatchTransitionCover(channelName) {
+  let cover = document.getElementById("watchTransitionCover");
+  if (!cover) {
+    cover = document.createElement("div");
+    cover.id = "watchTransitionCover";
+    cover.className = "watch-transition-cover";
+    document.body.appendChild(cover);
+  }
+  cover.textContent = channelName ? `Cargando ${channelName}…` : "Cargando señal…";
+  cover.hidden = false;
+}
+
 function initialize() {
   channels
     .slice(0, 4)
@@ -1492,6 +1508,22 @@ function initialize() {
   selectChannel(savedChannel ?? channels[0]);
 
   const params = new URLSearchParams(window.location.search);
+  const requestedId = params.get("channel");
+  if (requestedId) {
+    const requested = channels.find((channel) => channel.id === requestedId);
+    if (requested) {
+      selectChannel(requested, { activate: true });
+      document.documentElement.classList.remove("is-direct-channel");
+      try {
+        history.replaceState(null, "", window.location.pathname);
+      } catch {
+        // ignore
+      }
+      return;
+    }
+  }
+  document.documentElement.classList.remove("is-direct-channel");
+
   const zap = parseInt(params.get("zap"), 10);
   if (zap === 1 || zap === -1) {
     // Cuando venimos de watch mode (A24/Crónica), saltamos al canal siguiente/anterior y lo abrimos.
